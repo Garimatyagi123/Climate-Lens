@@ -1,0 +1,20 @@
+{% extends 'base.html' %}{% block title %}Administration | ClimateLens{% endblock %}{% block content %}
+<div class="pagehead"><div><div class="eyebrow">PLATFORM CONTROL CENTRE</div><h1>Administration</h1><p>Manage accounts, roles and platform activity. Superadmin has full authority; Admin access is intentionally limited.</p></div></div>
+<div class="stat-grid">
+{% for role,label in [('superadmin','Superadmins'),('admin','Admins'),('dataset_admin','Dataset admins'),('researcher','Researchers'),('student','Students')] %}<div class="stat"><span>{{ label|upper }}</span><strong>{{ role_counts.get(role,0) }}</strong><small>Registered accounts</small></div>{% endfor %}
+</div>
+<div class="section-head"><div><div class="eyebrow">ACCOUNT PROVISIONING</div><h2>Create an account</h2></div></div>
+<div class="form-card"><form method="post" action="{{ url_for('admin_management.create_user') }}" class="admin-create-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Full name<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="180"></label><label>Temporary password<input name="password" type="password" minlength="12" required><small>At least 12 characters. Share credentials securely and ask the user to change their password.</small></label>
+<label>Account role<select name="role" required>{% if current_user.role=='superadmin' %}<option value="admin">Admin</option>{% endif %}<option value="dataset_admin">Dataset Admin</option><option value="researcher">Researcher</option><option value="student">Student</option></select></label>
+<button class="button primary" type="submit">Create account</button></form></div>
+<div class="section-head"><div><div class="eyebrow">ACCESS CONTROL</div><h2>User accounts</h2></div></div>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role|replace('_',' ')|title }}</td><td><span class="tag {{ 'tag-off' if not u.active else '' }}">{{ 'Active' if u.active else 'Inactive' }}</span></td><td>{{ u.created_at.strftime('%d %b %Y') }}</td><td class="admin-actions">
+{% if current_user.role=='superadmin' and u.id != current_user.id %}<form method="post" action="{{ url_for('admin_management.change_role',user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select name="role">{% for r in ['superadmin','admin','dataset_admin','researcher','student'] %}<option value="{{ r }}" {{ 'selected' if u.role==r else '' }}>{{ r|replace('_',' ')|title }}</option>{% endfor %}</select><button class="button tiny">Update role</button></form>{% endif %}
+{% if u.id != current_user.id and (current_user.role=='superadmin' or u.role not in ['superadmin','admin']) %}<form method="post" action="{{ url_for('admin_management.toggle_account',user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button tiny secondary">{{ 'Reactivate' if not u.active else 'Deactivate' }}</button></form>{% endif %}
+</td></tr>{% else %}<tr><td colspan="6">No accounts found.</td></tr>{% endfor %}</tbody></table></div>
+<div class="section-head"><div><div class="eyebrow">SECURITY & ACCOUNTABILITY</div><h2>Recent activity</h2></div></div>
+<div class="table-wrap"><table><thead><tr><th>Account</th><th>Action</th><th>Details</th><th>Time</th></tr></thead><tbody>{% for log in logs %}<tr><td>{{ log.user.name if log.user else 'System' }}</td><td>{{ log.action }}</td><td>{{ log.detail }}</td><td>{{ log.created_at.strftime('%d %b %Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="4">No activity recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
